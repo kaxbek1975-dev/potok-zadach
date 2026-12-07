@@ -1,0 +1,299 @@
+// === НАСТРОЙКИ ===
+// 1. Вставьте вашу ссылку из Firebase (без слэша в конце):
+const DB_URL = "https://potokzadach-default-rtdb.europe-west1.firebasedatabase.app";
+
+// 2. Укажите ваш ПИН-код для входа:
+const APP_PIN = "1234";
+// =================
+
+let tasks = [];
+let currentCat = 'inbox';
+let searchQuery = '';
+let selectedArchIds = new Set();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// --- БЛОК 1: ПИН-код ---
+const pinScreen = document.getElementById('pinScreen');
+const appScreen = document.getElementById('appScreen');
+const pinInput = document.getElementById('pinInput');
+const pinError = document.getElementById('pinError');
+
+function unlockApp() {
+  pinScreen.classList.add('hidden');
+  appScreen.classList.remove('hidden');
+  loadTasks();
+}
+
+if (localStorage.getItem('potok_auth') === APP_PIN) {
+  unlockApp();
+}
+
+document.getElementById('pinBtn').addEventListener('click', checkPin);
+pinInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') checkPin();
+});
+
+function checkPin() {
+  if (pinInput.value === APP_PIN) {
+    localStorage.setItem('potok_auth', APP_PIN);
+    pinError.textContent = '';
+    unlockApp();
+  } else {
+    pinError.textContent = 'Неверный ПИН-код';
+    pinInput.value = '';
+  }
+}
+
+// --- БЛОК 2: Тема День / Ночь ---
+const themeBtn = document.getElementById('themeBtn');
+
+function applyTheme(isLight) {
+  document.body.classList.toggle('light-theme', isLight);
+  themeBtn.textContent = isLight ? '🌙 Ночь' : '☀️ День';
+}
+
+let isLightTheme = localStorage.getItem('potok_theme') === 'light';
+applyTheme(isLightTheme);
+
+themeBtn.addEventListener('click', () => {
+  isLightTheme = !isLightTheme;
+  localStorage.setItem('potok_theme', isLightTheme ? 'light' : 'dark');
+  applyTheme(isLightTheme);
+});
+
+// --- БЛОК 3: Загрузка и добавление задач ---
+const statusBar = document.getElementById('statusBar');
+const taskList = document.getElementById('taskList');
+const titleInput = document.getElementById('titleInput');
+const commentInput = document.getElementById('commentInput');
+const deadlineInput = document.getElementById('deadlineInput');
+const remindSelect = document.getElementById('remindSelect');
+
+async function loadTasks() {
+  try {
+    const res = await fetch(`${DB_URL}/tasks.json`);
+    const data = await res.json();
+    tasks = data ? Object.keys(data).map(id => ({ id, ...data[id] })) : [];
+    tasks.sort((a, b) => b.created - a.created);
+    statusBar.textContent = 'Синхронизировано: ' + new Date().toLocaleTimeString().slice(0, 5);
+    render();
+  } catch (e) {
+    statusBar.textContent = 'Ошибка сети или неверный DB_URL';
+  }
+}
+
+document.getElementById('taskForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const title = titleInput.value.trim();
+  const comment = commentInput.value.trim();
+  if (!title) return;
+
+  const deadlineVal = deadlineInput.value ? new Date(deadlineInput.value).getTime() : null;
+  const remindBefore = Number(remindSelect.value);
+
+  titleInput.value = '';
+  commentInput.value = '';
+  deadlineInput.value = '';
+
+  const newTask = {
+    title,
+    comment,
+    deadline: deadlineVal,
+    remindBefore,
+    cat: 'inbox',
+    created: Date.now()
+  };
+
+  await fetch(`${DB_URL}/tasks.json`, {
+    method: 'POST',
+    body: JSON.stringify(newTask)
+  });
+  loadTasks();
+});
+// --- БЛОК 4: Действия с задачами и Архивом ---
+async function moveTask(id, cat) {
+  await fetch(`${DB_URL}/tasks/${id}.json`, {
+    method: 'PATCH',
+    body: JSON.stringify({ cat })
+  });
+  loadTasks();
+}
+
+async function doneTask(id) {
+  await fetch(`${DB_URL}/tasks/${id}.json`, {
+    method: 'PATCH',
+    body: JSON.stringify({ cat: 'archived', completedAt: Date.now() })
+  });
+  loadTasks();
+}
+
+async function restoreTask(id) {
+  selectedArchIds.delete(id);
+  await fetch(`${DB_URL}/tasks/${id}.json`, {
+    method: 'PATCH',
+    body: JSON.stringify({ cat: 'inbox', completedAt: null })
+  });
+  loadTasks();
+}
+
+async function deleteForever(id) {
+  if (!confirm('Удалить задачу безвозвратно?')) return;
+  selectedArchIds.delete(id);
+  await fetch(`${DB_URL}/tasks/${id}.json`, { method: 'DELETE' });
+  loadTasks();
+}
+
+function toggleArchSelect(id, checked) {
+  if (checked) {
+    selectedArchIds.add(id);
+  } else {
+    selectedArchIds.delete(id);
+  }
+  updateArchiveBar();
+}
+
+function updateArchiveBar() {
+  const delBtn = document.getElementById('deleteSelectedBtn');
+  const count = selectedArchIds.size;
+  delBtn.textContent = `🗑 Удалить выбранные (${count})`;
+  delBtn.disabled = count === 0;
+}
+
+document.getElementById('selectAllArch').addEventListener('change', (e) => {
+  const archTasks = tasks.filter(t => t.cat === 'archived');
+  if (e.target.checked) {
+    archTasks.forEach(t => selectedArchIds.add(t.id));
+  } else {
+    selectedArchIds.clear();
+  }
+  render();
+});
+
+document.getElementById('deleteSelectedBtn').addEventListener('click', async () => {
+  const count = selectedArchIds.size;
+  if (count === 0) return;
+  if (!confirm(`Удалить выбранные задачи (${count} шт.) навсегда?`)) return;
+
+  for (const id of selectedArchIds) {
+    await fetch(`${DB_URL}/tasks/${id}.json`, { method: 'DELETE' });
+  }
+  selectedArchIds.clear();
+  document.getElementById('selectAllArch').checked = false;
+  loadTasks();
+});
+
+function toggleComment(id) {
+  const el = document.getElementById('comm-' + id);
+  if (el) el.classList.toggle('hidden');
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// --- БЛОК 5: Подсветка сроков, Поиск и Отрисовка ---
+function getDeadlineInfo(task) {
+  if (!task.deadline || task.cat === 'archived') return { cls: '', html: '' };
+  const now = Date.now();
+  const diffMin = (task.deadline - now) / 60000;
+  const warnLimit = Math.max(task.remindBefore || 0, 60);
+
+  const dateStr = new Date(task.deadline).toLocaleString('ru-RU', {
+    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+  });
+
+  if (diffMin < 0) {
+    return { cls: 'overdue', html: `<div class="task-deadline">🔴 Просрочено (срок: ${dateStr})</div>` };
+  }
+  if (diffMin <= warnLimit) {
+    return { cls: 'due-soon', html: `<div class="task-deadline">🟠 Скоро срок: ${dateStr}</div>` };
+  }
+  return { cls: '', html: `<div class="task-deadline">⏰ Срок: ${dateStr}</div>` };
+}
+
+document.getElementById('searchInput').addEventListener('input', (e) => {
+  searchQuery = e.target.value.trim().toLowerCase();
+  render();
+});
+
+function render() {
+  ['inbox', 'fast', 'today', 'later', 'archived'].forEach(c => {
+    document.getElementById('c-' + c).textContent = tasks.filter(t => t.cat === c).length;
+  });
+
+  const archiveBar = document.getElementById('archiveBar');
+  const isSearch = searchQuery.length > 0;
+
+  if (currentCat === 'archived' && !isSearch) {
+    archiveBar.classList.remove('hidden');
+    updateArchiveBar();
+  } else {
+    archiveBar.classList.add('hidden');
+  }
+
+  let filtered = [];
+  if (isSearch) {
+    filtered = tasks.filter(t =>
+      (t.title || '').toLowerCase().includes(searchQuery) ||
+      (t.comment || '').toLowerCase().includes(searchQuery)
+    );
+  } else {
+    filtered = tasks.filter(t => t.cat === currentCat);
+  }
+
+  if (filtered.length === 0) {
+    taskList.innerHTML = `<div class="empty">${isSearch ? 'По запросу ничего не найдено 🔍' : 'В этом разделе пока пусто 👌'}</div>`;
+    return;
+  }
+
+  const catNames = { inbox: 'Входящие', fast: '2 мин', today: 'Сегодня', later: 'Очередь', archived: 'Архив' };
+
+  taskList.innerHTML = filtered.map(t => {
+    const safeTitle = escapeHtml(t.title || '');
+    const safeComment = escapeHtml(t.comment || '');
+    const hasComment = safeComment.length > 0;
+    const isArch = t.cat === 'archived';
+    const dl = getDeadlineInfo(t);
+
+    return `
+      <div class="task-card ${dl.cls}">
+        <div class="task-header">
+          ${isArch && !isSearch ? `<input type="checkbox" class="arch-check" ${selectedArchIds.has(t.id) ? 'checked' : ''} onchange="toggleArchSelect('${t.id}', this.checked)">` : ''}
+          <div class="task-title" onclick="toggleComment('${t.id}')">
+            ${safeTitle} ${hasComment ? '<span style="font-size:12px; opacity:0.7;">📝</span>' : ''}
+            ${isSearch ? `<span style="font-size:11px; opacity:0.6; margin-left:6px;">[${catNames[t.cat]}]</span>` : ''}
+          </div>
+          ${!isArch ? `<button class="done-btn" onclick="doneTask('${t.id}')" title="Выполнено"></button>` : ''}
+        </div>
+        ${dl.html}
+        ${hasComment ? `<div id="comm-${t.id}" class="task-comment hidden">${safeComment}</div>` : ''}
+        <div class="actions">
+          ${isArch ? `
+            <button class="tag-btn b-restore" onclick="restoreTask('${t.id}')">↩️ Восстановить</button>
+            <button class="tag-btn b-delete" onclick="deleteForever('${t.id}')">🗑 Удалить</button>
+          ` : `
+            ${t.cat !== 'fast' ? `<button class="tag-btn b-fast" onclick="moveTask('${t.id}', 'fast')">⚡ 2 мин</button>` : ''}
+            ${t.cat !== 'today' ? `<button class="tag-btn b-today" onclick="moveTask('${t.id}', 'today')">🔥 Сегодня</button>` : ''}
+            ${t.cat !== 'later' ? `<button class="tag-btn b-later" onclick="moveTask('${t.id}', 'later')">⏳ Очередь</button>` : ''}
+          `}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentCat = btn.dataset.cat;
+    render();
+  });
+});
+
+setInterval(() => {
+  if (!appScreen.classList.contains('hidden')) loadTasks();
+}, 10000);

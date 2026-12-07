@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Поток Задач</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+  <meta name="theme-color" content="#1e293b">
+</head>
+<body>
+
+  <!-- Экран ПИН-кода -->
+  <div id="pinScreen" class="pin-screen">
+    <div class="pin-box">
+      <h2>Введите ПИН-код</h2>
+      <input type="password" id="pinInput" class="pin-input" maxlength="6" inputmode="numeric" placeholder="••••">
+      <button id="pinBtn" class="pin-btn">Войти</button>
+      <div id="pinError" class="pin-error"></div>
+    </div>
+  </div>
+
+  <!-- Основной интерфейс -->
+  <div id="appScreen" class="container hidden">
+    <div class="header">
+      <h1>⚡ Поток Задач</h1>
+      <button id="themeBtn" class="theme-btn">☀️ День</button>
+    </div>
+
+    <form id="taskForm" class="task-form">
+      <input type="text" id="titleInput" placeholder="Тема задачи (кратко)..." autocomplete="off" required>
+      <textarea id="commentInput" placeholder="Расширенный комментарий (необязательно)..."></textarea>
+      <div class="deadline-row">
+        <input type="datetime-local" id="deadlineInput" title="Дедлайн (необязательно)">
+        <select id="remindSelect" title="Когда напомнить">
+          <option value="0">Напомнить в срок</option>
+          <option value="5">За 5 минут</option>
+          <option value="15" selected>За 15 минут</option>
+          <option value="30">За 30 минут</option>
+          <option value="60">За 1 час</option>
+          <option value="180">За 3 часа</option>
+        </select>
+      </div>
+      <button type="submit" class="add-btn">+ Добавить во входящие</button>
+    </form>
+
+    <div class="search-box">
+      <input type="search" id="searchInput" placeholder="🔍 Поиск по всем задачам и архиву...">
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-cat="inbox">Входящие (<span id="c-inbox">0</span>)</button>
+      <button class="tab" data-cat="fast">2 мин (<span id="c-fast">0</span>)</button>
+      <button class="tab" data-cat="today">Сегодня (<span id="c-today">0</span>)</button>
+      <button class="tab" data-cat="later">Очередь (<span id="c-later">0</span>)</button>
+      <button class="tab" data-cat="archived">Архив (<span id="c-archived">0</span>)</button>
+    </div>
+
+    <div id="archiveBar" class="archive-bar hidden">
+      <label style="font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+        <input type="checkbox" id="selectAllArch" class="arch-check"> Выбрать все
+      </label>
+      <button id="deleteSelectedBtn" class="tag-btn b-delete" disabled>🗑 Удалить выбранные (0)</button>
+    </div>
+
+    <div id="statusBar" class="status-bar">Ожидание синхронизации...</div>
+    <div id="taskList"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
