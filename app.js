@@ -94,23 +94,29 @@ document.getElementById('taskForm').addEventListener('submit', async (e) => {
   const deadlineVal = deadlineInput.value ? new Date(deadlineInput.value).getTime() : null;
   const remindBefore = Number(remindSelect.value);
 
-  titleInput.value = '';
-  commentInput.value = '';
-  deadlineInput.value = '';
-
-  const newTask = {
+  const taskData = {
     title,
     comment,
     deadline: deadlineVal,
-    remindBefore,
-    cat: 'inbox',
-    created: Date.now()
+    remindBefore
   };
 
-  await fetch(`${DB_URL}/tasks.json`, {
-    method: 'POST',
-    body: JSON.stringify(newTask)
-  });
+  if (editingTaskId) {
+    await fetch(`${DB_URL}/tasks/${editingTaskId}.json`, {
+      method: 'PATCH',
+      body: JSON.stringify(taskData)
+    });
+    cancelEdit();
+  } else {
+    await fetch(`${DB_URL}/tasks.json`, {
+      method: 'POST',
+      body: JSON.stringify({ ...taskData, cat: 'inbox', created: Date.now() })
+    });
+    titleInput.value = '';
+    commentInput.value = '';
+    deadlineInput.value = '';
+  }
+
   loadTasks();
 });
 // --- БЛОК 4: Действия с задачами и Архивом ---
