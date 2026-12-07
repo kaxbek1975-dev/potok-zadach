@@ -1,5 +1,5 @@
 // === НАСТРОЙКИ ===
-const DB_URL = "https://firebaseio.com";
+const DB_URL = "https://potokzadach-default-rtdb.europe-west1.firebasedatabase.app";
 const APP_PIN = "1234";
 const ONESIGNAL_APP_ID = "adc49cdf-337f-463e-8d3f-01a1b14dfeb4";
 // =================
@@ -400,7 +400,8 @@ async function schedulePush(title, comment, deadlineMs, remindBeforeMin) {
     const apiKey = await keyRes.json();
     if (!apiKey) return;
 
-    await fetch("https://onesignal.com", {
+     const osApi = "https://api." + "https://onesignal.com";
+    await fetch(osApi, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
