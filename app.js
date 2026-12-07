@@ -10,6 +10,7 @@ let tasks = [];
 let currentCat = 'inbox';
 let searchQuery = '';
 let selectedArchIds = new Set();
+let editingTaskId = null;
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -64,7 +65,7 @@ themeBtn.addEventListener('click', () => {
   applyTheme(isLightTheme);
 });
 
-// --- БЛОК 3: Загрузка и добавление задач ---
+// --- БЛОК 3: Загрузка, добавление и сохранение редактирования ---
 const statusBar = document.getElementById('statusBar');
 const taskList = document.getElementById('taskList');
 const titleInput = document.getElementById('titleInput');
@@ -119,7 +120,7 @@ document.getElementById('taskForm').addEventListener('submit', async (e) => {
 
   loadTasks();
 });
-// --- БЛОК 4: Действия с задачами и Архивом ---
+// --- БЛОК 4: Действия с задачами, Редактирование и Архив ---
 async function moveTask(id, cat) {
   await fetch(`${DB_URL}/tasks/${id}.json`, {
     method: 'PATCH',
@@ -319,7 +320,7 @@ function render() {
             ${t.cat !== 'fast' ? `<button class="tag-btn b-fast" onclick="moveTask('${t.id}', 'fast')">⚡ 2 мин</button>` : ''}
             ${t.cat !== 'today' ? `<button class="tag-btn b-today" onclick="moveTask('${t.id}', 'today')">🔥 Сегодня</button>` : ''}
             ${t.cat !== 'later' ? `<button class="tag-btn b-later" onclick="moveTask('${t.id}', 'later')">⏳ Очередь</button>` : ''}
-                        <button class="tag-btn b-edit" onclick="startEdit('${t.id}')">✏️ Изменить</button>
+            <button class="tag-btn b-edit" onclick="startEdit('${t.id}')">✏️ Изменить</button>
           `}
         </div>
       </div>
@@ -339,6 +340,7 @@ document.querySelectorAll('.tab').forEach(btn => {
 setInterval(() => {
   if (!appScreen.classList.contains('hidden')) loadTasks();
 }, 10000);
+
 // --- БЛОК 6: Прием текста из меню "Поделиться" (Android) и буфера (Windows) ---
 function handleIncomingShare() {
   const params = new URLSearchParams(window.location.search);
@@ -349,7 +351,6 @@ function handleIncomingShare() {
   const parts = [sharedTitle, sharedText, sharedUrl].filter(Boolean);
   if (parts.length > 0) {
     commentInput.value = parts.join('\n');
-    // Очищаем адресную строку, чтобы при обновлении страницы текст не дублировался
     window.history.replaceState({}, document.title, window.location.pathname);
     titleInput.focus();
   }
