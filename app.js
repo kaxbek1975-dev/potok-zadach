@@ -1,4 +1,10 @@
 // === НАСТРОЙКИ ===
+const DB_URL = "ВАША-ССЫЛКА-FIREBASE";
+const APP_PIN = "ВАШ-ПИН";
+const ONESIGNAL_APP_ID = "adc49cdf-337f-463e-8d3f-01a1b14dfeb4";
+const ONESIGNAL_API_KEY = "os_v2_app_vxcjzxztp5dd5dj7agq3ctp6wqbep35k7gveflmx6k5ifert6qxbbxabhz63mtwsv2ilynn3ldqj4nniu2odmoawpkckj2ub2helrea";
+// =================
+
 // 1. Вставьте вашу ссылку из Firebase (без слэша в конце):
 const DB_URL = "https://potokzadach-default-rtdb.europe-west1.firebasedatabase.app";
 
@@ -11,9 +17,6 @@ let currentCat = 'inbox';
 let searchQuery = '';
 let selectedArchIds = new Set();
 let editingTaskId = null;
-
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 
 // --- БЛОК 1: ПИН-код ---
@@ -117,6 +120,9 @@ document.getElementById('taskForm').addEventListener('submit', async (e) => {
     commentInput.value = '';
     deadlineInput.value = '';
   }
+  await schedulePush(title, comment, deadlineVal, remindBefore);
+  loadTasks();
+});
 
   loadTasks();
 });
@@ -373,3 +379,50 @@ document.getElementById('pasteBtn').addEventListener('click', async () => {
     alert('Браузер заблокировал авточтение буфера. Нажмите в поле комментария и вставьте через Ctrl+V.');
   }
 });
+// --- БЛОК 7: Push-уведомления OneSignal ---
+window.OneSignalDeferred = window.OneSignalDeferred || [];
+OneSignalDeferred.push(async function(OneSignal) {
+  await OneSignal.init({
+    appId: ONESIGNAL_APP_ID,
+    serviceWorkerParam: { scope: "/potok-zadach/" },
+    serviceWorkerPath: "sw.js",
+    allowLocalhostAsSecureOrigin: true
+  });
+
+  const notifyBtn = document.getElementById('notifyBtn');
+  function updateNotifyBtn() {
+    const granted = OneSignal.Notifications.permission;
+    notifyBtn.textContent = granted ? '🔔 Вкл' : '🔕 Включить пуши';
+  }
+  updateNotifyBtn();
+
+  notifyBtn.addEventListener('click', async () => {
+    await OneSignal.Notifications.requestPermission();
+    updateNotifyBtn();
+  });
+});
+
+async function schedulePush(title, comment, deadlineMs, remindBeforeMin) {
+  if (!deadlineMs || !ONESIGNAL_API_KEY) return;
+  const sendAtMs = deadlineMs - (remindBeforeMin * 60000);
+  if (sendAtMs <= Date.now()) return;
+
+  try {
+    await fetch("https://onesignal.com", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Key ${ONESIGNAL_API_KEY}`
+      },
+      body: JSON.stringify({
+        app_id: ONESIGNAL_APP_ID,
+        included_segments: ["Total Subscriptions"],
+        headings: { en: "⏰ Напоминание о задаче", ru: "⏰ Напоминание о задаче" },
+        contents: { en: title, ru: comment ? `${title} — ${comment.slice(0, 80)}` : title },
+        send_after: new Date(sendAtMs).toUTCString()
+      })
+    });
+  } catch (e) {
+    console.error("Ошибка планирования пуша:", e);
+  }
+}
