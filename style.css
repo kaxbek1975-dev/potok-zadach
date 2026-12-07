@@ -388,3 +388,17 @@ body {
 .paste-btn:hover {
   background: rgba(59, 130, 246, 0.1);
 }
+/* Кнопки редактирования и отмены */
+.b-edit {
+  background: #475569;
+}
+
+.cancel-btn {
+  background: var(--input-bg);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 14px;
+  cursor: pointer;
+}
