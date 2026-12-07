@@ -191,6 +191,41 @@ document.getElementById('deleteSelectedBtn').addEventListener('click', async () 
   loadTasks();
 });
 
+function startEdit(id) {
+  const t = tasks.find(item => item.id === id);
+  if (!t) return;
+
+  editingTaskId = id;
+  titleInput.value = t.title || '';
+  commentInput.value = t.comment || '';
+  remindSelect.value = t.remindBefore !== undefined ? String(t.remindBefore) : '15';
+
+  if (t.deadline) {
+    const d = new Date(t.deadline);
+    const localIso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    deadlineInput.value = localIso;
+  } else {
+    deadlineInput.value = '';
+  }
+
+  document.getElementById('submitBtn').textContent = '💾 Сохранить изменения';
+  document.getElementById('cancelEditBtn').classList.remove('hidden');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  titleInput.focus();
+}
+
+function cancelEdit() {
+  editingTaskId = null;
+  titleInput.value = '';
+  commentInput.value = '';
+  deadlineInput.value = '';
+  remindSelect.value = '15';
+  document.getElementById('submitBtn').textContent = '+ Добавить во входящие';
+  document.getElementById('cancelEditBtn').classList.add('hidden');
+}
+
+document.getElementById('cancelEditBtn').addEventListener('click', cancelEdit);
+
 function toggleComment(id) {
   const el = document.getElementById('comm-' + id);
   if (el) el.classList.toggle('hidden');
@@ -284,6 +319,7 @@ function render() {
             ${t.cat !== 'fast' ? `<button class="tag-btn b-fast" onclick="moveTask('${t.id}', 'fast')">⚡ 2 мин</button>` : ''}
             ${t.cat !== 'today' ? `<button class="tag-btn b-today" onclick="moveTask('${t.id}', 'today')">🔥 Сегодня</button>` : ''}
             ${t.cat !== 'later' ? `<button class="tag-btn b-later" onclick="moveTask('${t.id}', 'later')">⏳ Очередь</button>` : ''}
+                        <button class="tag-btn b-edit" onclick="startEdit('${t.id}')">✏️ Изменить</button>
           `}
         </div>
       </div>
