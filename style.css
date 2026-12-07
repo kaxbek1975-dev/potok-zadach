@@ -373,3 +373,18 @@ body {
   flex-shrink: 0;
   accent-color: var(--accent);
 }
+/* Кнопка быстрой вставки из буфера */
+.paste-btn {
+  background: var(--input-bg);
+  color: var(--text);
+  border: 1px dashed var(--accent);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.paste-btn:hover {
+  background: rgba(59, 130, 246, 0.1);
+}
