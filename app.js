@@ -297,3 +297,36 @@ document.querySelectorAll('.tab').forEach(btn => {
 setInterval(() => {
   if (!appScreen.classList.contains('hidden')) loadTasks();
 }, 10000);
+// --- БЛОК 6: Прием текста из меню "Поделиться" (Android) и буфера (Windows) ---
+function handleIncomingShare() {
+  const params = new URLSearchParams(window.location.search);
+  const sharedText = params.get('text') || '';
+  const sharedUrl = params.get('url') || '';
+  const sharedTitle = params.get('title') || '';
+
+  const parts = [sharedTitle, sharedText, sharedUrl].filter(Boolean);
+  if (parts.length > 0) {
+    commentInput.value = parts.join('\n');
+    // Очищаем адресную строку, чтобы при обновлении страницы текст не дублировался
+    window.history.replaceState({}, document.title, window.location.pathname);
+    titleInput.focus();
+  }
+}
+
+handleIncomingShare();
+
+document.getElementById('pasteBtn').addEventListener('click', async () => {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (!text) {
+      alert('Буфер обмена пуст');
+      return;
+    }
+    commentInput.value = commentInput.value
+      ? commentInput.value + '\n' + text
+      : text;
+    titleInput.focus();
+  } catch (e) {
+    alert('Браузер заблокировал авточтение буфера. Нажмите в поле комментария и вставьте через Ctrl+V.');
+  }
+});
