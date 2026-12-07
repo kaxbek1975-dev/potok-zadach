@@ -1,15 +1,7 @@
 // === НАСТРОЙКИ ===
-const DB_URL = "ВАША-ССЫЛКА-FIREBASE";
-const APP_PIN = "ВАШ-ПИН";
-const ONESIGNAL_APP_ID = "adc49cdf-337f-463e-8d3f-01a1b14dfeb4";
-const ONESIGNAL_API_KEY = "os_v2_app_vxcjzxztp5dd5dj7agq3ctp6wqbep35k7gveflmx6k5ifert6qxbbxabhz63mtwsv2ilynn3ldqj4nniu2odmoawpkckj2ub2helrea";
-// =================
-
-// 1. Вставьте вашу ссылку из Firebase (без слэша в конце):
-const DB_URL = "https://potokzadach-default-rtdb.europe-west1.firebasedatabase.app";
-
-// 2. Укажите ваш ПИН-код для входа:
+const DB_URL = "https://firebaseio.com";
 const APP_PIN = "1234";
+const ONESIGNAL_APP_ID = "adc49cdf-337f-463e-8d3f-01a1b14dfeb4";
 // =================
 
 let tasks = [];
@@ -17,7 +9,6 @@ let currentCat = 'inbox';
 let searchQuery = '';
 let selectedArchIds = new Set();
 let editingTaskId = null;
-}
 
 // --- БЛОК 1: ПИН-код ---
 const pinScreen = document.getElementById('pinScreen');
@@ -68,7 +59,7 @@ themeBtn.addEventListener('click', () => {
   applyTheme(isLightTheme);
 });
 
-// --- БЛОК 3: Загрузка, добавление и сохранение редактирования ---
+// --- БЛОК 3: Загрузка, добавление и редактирование ---
 const statusBar = document.getElementById('statusBar');
 const taskList = document.getElementById('taskList');
 const titleInput = document.getElementById('titleInput');
@@ -120,10 +111,8 @@ document.getElementById('taskForm').addEventListener('submit', async (e) => {
     commentInput.value = '';
     deadlineInput.value = '';
   }
-  await schedulePush(title, comment, deadlineVal, remindBefore);
-  loadTasks();
-});
 
+  await schedulePush(title, comment, deadlineVal, remindBefore);
   loadTasks();
 });
 // --- БЛОК 4: Действия с задачами, Редактирование и Архив ---
@@ -241,7 +230,6 @@ function toggleComment(id) {
 function escapeHtml(str) {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
-
 // --- БЛОК 5: Подсветка сроков, Поиск и Отрисовка ---
 function getDeadlineInfo(task) {
   if (!task.deadline || task.cat === 'archived') return { cls: '', html: '' };
@@ -346,7 +334,6 @@ document.querySelectorAll('.tab').forEach(btn => {
 setInterval(() => {
   if (!appScreen.classList.contains('hidden')) loadTasks();
 }, 10000);
-
 // --- БЛОК 6: Прием текста из меню "Поделиться" (Android) и буфера (Windows) ---
 function handleIncomingShare() {
   const params = new URLSearchParams(window.location.search);
@@ -379,6 +366,7 @@ document.getElementById('pasteBtn').addEventListener('click', async () => {
     alert('Браузер заблокировал авточтение буфера. Нажмите в поле комментария и вставьте через Ctrl+V.');
   }
 });
+
 // --- БЛОК 7: Push-уведомления OneSignal ---
 window.OneSignalDeferred = window.OneSignalDeferred || [];
 OneSignalDeferred.push(async function(OneSignal) {
@@ -403,16 +391,20 @@ OneSignalDeferred.push(async function(OneSignal) {
 });
 
 async function schedulePush(title, comment, deadlineMs, remindBeforeMin) {
-  if (!deadlineMs || !ONESIGNAL_API_KEY) return;
+  if (!deadlineMs) return;
   const sendAtMs = deadlineMs - (remindBeforeMin * 60000);
   if (sendAtMs <= Date.now()) return;
 
   try {
+    const keyRes = await fetch(`${DB_URL}/config/onesignal_key.json`);
+    const apiKey = await keyRes.json();
+    if (!apiKey) return;
+
     await fetch("https://onesignal.com", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Key ${ONESIGNAL_API_KEY}`
+        "Authorization": `Key ${apiKey}`
       },
       body: JSON.stringify({
         app_id: ONESIGNAL_APP_ID,
